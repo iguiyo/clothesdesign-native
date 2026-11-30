@@ -55,6 +55,18 @@ class StyleRepository(private val db: AppDatabase = AppDatabase.get()) {
         styleDao.hardDelete(id)
     }
 
+    /** 全部款式（含已删除） */
+    suspend fun getAll(): List<Style> = styleDao.getAll()
+
+    /** 按名称查找未删除的款式，没有则新建；用于报工时直接手输款式名 */
+    suspend fun findOrCreateByName(name: String): Long {
+        val n = name.trim()
+        styleDao.getAll().firstOrNull { it.isDeleted == 0 && it.styleName == n }?.let { return it.id }
+        return styleDao.insert(
+            Style(styleNo = "", styleName = n, createTime = DateUtils.nowStr())
+        )
+    }
+
     /** 该款式绑定的工序列表（含计件单价与工序计时单价） */
     suspend fun getBoundProcesses(styleId: Long): List<BoundProcess> {
         val links = linkDao.getByStyle(styleId)

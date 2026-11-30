@@ -22,6 +22,7 @@ class RecordDetailViewModel : ViewModel() {
     // 可编辑字段
     val pieceNum = mutableStateOf("")
     val hours = mutableStateOf("")
+    val priceYuan = mutableStateOf("")   // 单价（元/件 或 元/小时）
     val subsidy = mutableStateOf("")
     val deduct = mutableStateOf("")
     val remark = mutableStateOf("")
@@ -33,12 +34,13 @@ class RecordDetailViewModel : ViewModel() {
             record.value = r
             pieceNum.value = if (r.pieceNum == r.pieceNum.toLong().toDouble()) r.pieceNum.toLong().toString() else r.pieceNum.toString()
             hours.value = if (r.workHour == r.workHour.toLong().toDouble()) r.workHour.toLong().toString() else r.workHour.toString()
+            priceYuan.value = Money.yuanInputText(r.unitPrice)
             subsidy.value = Money.yuanInputText(r.subsidy)
             deduct.value = Money.yuanInputText(r.deduct)
             remark.value = r.remark ?: ""
             photos.value = PhotoPaths.parse(r.photoPaths)
-            styleName.value = styleRepo.nameMap()[r.styleId] ?: "（款式已删除）"
-            processName.value = processRepo.nameMap()[r.processId] ?: "（工序已删除）"
+            styleName.value = r.styleId?.let { styleRepo.nameMap()[it] } ?: "（无）"
+            processName.value = r.processId?.let { processRepo.nameMap()[it] } ?: "（无）"
         }
     }
 
@@ -52,15 +54,17 @@ class RecordDetailViewModel : ViewModel() {
             val ded = Money.yuanToFen(deduct.value)
             val num = pieceNum.value.toDoubleOrNull() ?: r.pieceNum
             val h = hours.value.toDoubleOrNull() ?: r.workHour
+            val price = Money.yuanToFen(priceYuan.value)
             val total = when (r.recordType) {
-                1 -> Money.calcPieceMoney(r.unitPrice, num)
-                2 -> Money.calcHourMoney(r.unitPrice, h)
+                1 -> Money.calcPieceMoney(price, num)
+                2 -> Money.calcHourMoney(price, h)
                 else -> 0L
             }
             recordRepo.update(
                 r.copy(
                     pieceNum = if (r.recordType == 1) num else r.pieceNum,
                     workHour = if (r.recordType == 2) h else r.workHour,
+                    unitPrice = if (r.recordType == 1 || r.recordType == 2) price else r.unitPrice,
                     totalMoney = total,
                     subsidy = sub,
                     deduct = ded,

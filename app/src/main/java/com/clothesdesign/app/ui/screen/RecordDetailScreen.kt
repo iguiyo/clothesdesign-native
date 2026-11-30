@@ -45,9 +45,10 @@ fun RecordDetailScreen(nav: NavController, id: Long, vm: RecordDetailViewModel =
 
     val r = record
     val typeText = when (r?.recordType) { 1 -> "计件"; 2 -> "计时"; 3 -> "补贴/扣款"; else -> "其他" }
+    val editPrice = Money.yuanToFen(vm.priceYuan.value)
     val recalc = if (r != null) when (r.recordType) {
-        1 -> Money.calcPieceMoney(r.unitPrice, vm.pieceNum.value.toDoubleOrNull() ?: r.pieceNum)
-        2 -> Money.calcHourMoney(r.unitPrice, vm.hours.value.toDoubleOrNull() ?: r.workHour)
+        1 -> Money.calcPieceMoney(editPrice, vm.pieceNum.value.toDoubleOrNull() ?: r.pieceNum)
+        2 -> Money.calcHourMoney(editPrice, vm.hours.value.toDoubleOrNull() ?: r.workHour)
         else -> 0L
     } else 0L
 
@@ -82,10 +83,16 @@ fun RecordDetailScreen(nav: NavController, id: Long, vm: RecordDetailViewModel =
             if (r.recordType == 1) {
                 Text("件数")
                 OutlinedTextField(vm.pieceNum.value, { vm.pieceNum.value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text("单价（元/件）")
+                OutlinedTextField(vm.priceYuan.value, { vm.priceYuan.value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             if (r.recordType == 2) {
                 Text("工时（小时）")
                 OutlinedTextField(vm.hours.value, { vm.hours.value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Text("时薪（元/小时）")
+                OutlinedTextField(vm.priceYuan.value, { vm.priceYuan.value = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(8.dp))
             Text("补贴（元） / 扣款（元）", fontSize = 13.sp)

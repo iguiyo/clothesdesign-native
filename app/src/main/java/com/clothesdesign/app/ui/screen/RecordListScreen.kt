@@ -17,11 +17,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -48,14 +52,28 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
     val (_, confirm, _) = rememberConfirm()
     ObserveToast(vm.uiMsg, vm::clearMsg)
 
+    // 按类型分开看：0=全部 1=计件 2=计时
+    var tab by remember { mutableStateOf(0) }
+    val tabRows = remember(rows, tab) {
+        when (tab) {
+            1 -> rows.filter { it.record.recordType == 1 }
+            2 -> rows.filter { it.record.recordType == 2 }
+            else -> rows
+        }
+    }
     // 仅在数据变化时重新分组，避免每次重组都计算（低配机减少主线程开销）
-    val summary = remember(rows) { WorkSummary.from(rows.map { it.record }) }
-    val grouped = remember(rows) {
-        rows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
+    val summary = remember(tabRows) { WorkSummary.from(tabRows.map { it.record }) }
+    val grouped = remember(tabRows) {
+        tabRows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
     }
 
     AppScaffold(title = "报工记录") { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+            TabRow(selectedTabIndex = tab) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("全部") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("计件") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("计时") })
+            }
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = range == DateRange.today(), onClick = { vm.setRange(DateRange.today()) }, label = { Text("今日") })
                 FilterChip(selected = range == DateRange.thisWeek(), onClick = { vm.setRange(DateRange.thisWeek()) }, label = { Text("本周") })
@@ -73,7 +91,7 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
                     SumCell("扣款", "¥${Money.moneyText(summary.deduct)}", Color(0xFFC62828))
                 }
             }
-            if (rows.isEmpty()) EmptyHint("区间内没有报工记录")
+            if (tabRows.isEmpty()) EmptyHint("区间内没有报工记录")
             else LazyColumn(Modifier.padding(horizontal = 12.dp)) {
                 grouped.forEach { (day, dayRows) ->
                     item { Text(day, fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) }

@@ -17,11 +17,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -46,11 +50,21 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
     val ctx = LocalContext.current
     val rows by vm.rows.collectAsState()
     val range by vm.range.collectAsState()
-    val summary by vm.summary.collectAsState()
     ObserveToast(vm.uiMsg, vm::clearMsg)
 
-    val grouped = remember(rows) {
-        rows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
+    // 0=全部 1=计件 2=计时
+    var tab by remember { mutableStateOf(0) }
+    val tabRows = remember(rows, tab) {
+        when (tab) {
+            1 -> rows.filter { it.record.recordType == 1 }
+            2 -> rows.filter { it.record.recordType == 2 }
+            else -> rows
+        }
+    }
+    val sum = remember(tabRows) { WorkSummary.from(tabRows.map { it.record }) }
+    val totalHours = remember(tabRows) { tabRows.sumOf { it.record.workHour } }
+    val grouped = remember(tabRows) {
+        tabRows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
     }
 
     AppScaffold(
@@ -58,10 +72,15 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
         actions = {
             IconButton(onClick = {
                 vm.exportCsv { f -> f?.let { ShareUtil.shareFile(ctx, it, "text/csv", "导出工资明细") } }
-            }) { Icon(Icons.Filled.IosShare, "导出CSV") }
+            }) { Icon(Icons.Filled.IosShare, "导出表格") }
         }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+            TabRow(selectedTabIndex = tab) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("全部") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("计件") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("计时") })
+            }
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = range == DateRange.today(), onClick = { vm.setRange(DateRange.today()) }, label = { Text("今日") })
                 FilterChip(selected = range == DateRange.thisWeek(), onClick = { vm.setRange(DateRange.thisWeek()) }, label = { Text("本周") })
@@ -71,15 +90,24 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
                 DateField(range.start, "起") { vm.setRange(range.copy(start = it.toString())) }
                 DateField(range.end, "止") { vm.setRange(range.copy(end = it.toString())) }
             }
-            SummaryCards(summary)
-            if (rows.isEmpty()) EmptyHint("区间内没有数据")
+            SummaryCard(sum, tab, totalHours, tabRows.size)
+            if (tabRows.isEmpty()) EmptyHint("这段时间没有记录")
             else LazyColumn(Modifier.padding(horizontal = 12.dp)) {
                 grouped.forEach { (day, dayRows) ->
-                    val dayNet = WorkSummary.from(dayRows.map { it.record }).net
+                    val daySum = WorkSummary.from(dayRows.map { it.record })
                     item {
-                        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(day, fontSize = 13.sp, color = Color.Gray)
-                            Text("¥${Money.moneyText(dayNet)}", fontSize = 13.sp, color = Color(0xFF2E7D32))
+                            Text(
+                                buildString {
+                                    if (tab != 2 && daySum.num > 0) append("${fmtNum(daySum.num)}件  ")
+                                    append("¥${Money.moneyText(daySum.net)}")
+                                },
+                                fontSize = 13.sp, color = Color(0xFF2E7D32)
+                            )
                         }
                     }
                     items(dayRows, key = { it.record.id }) { row ->
@@ -88,8 +116,13 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
                         Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { nav.navigate(Routes.recordDetail(r.id)) }) {
                             Row(Modifier.padding(10.dp)) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("$type ${row.styleName} ${row.processName}".trim(), fontSize = 13.sp)
-                                    Text(r.recordTime.substring(11).take(5), fontSize = 11.sp, color = Color.Gray)
+                                    Text(
+                                        listOf(type, row.styleName, row.processName)
+                                            .filter { it.isNotBlank() && it != "（无）" }
+                                            .joinToString(" "),
+                                        fontSize = 13.sp
+                                    )
+                                    Text(detailLine(r.recordType, r.pieceNum, r.workHour, r.unitPrice, r.recordTime), fontSize = 11.sp, color = Color.Gray)
                                 }
                                 Text("¥${Money.moneyText(r.totalMoney + r.subsidy - r.deduct)}", fontSize = 14.sp, color = Color(0xFF2E7D32))
                             }
@@ -102,22 +135,42 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
     }
 }
 
+private fun fmtNum(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.2f".format(v)
+
+private fun detailLine(type: Int, num: Double, hour: Double, unit: Long, time: String): String {
+    val hm = if (time.length >= 16) time.substring(11, 16) else ""
+    val qty = when (type) {
+        1 -> "${fmtNum(num)}件 × ¥${Money.moneyText(unit)}"
+        2 -> "${fmtNum(hour)}小时 × ¥${Money.moneyText(unit)}"
+        else -> "补贴/扣款"
+    }
+    return "$hm  $qty"
+}
+
 @Composable
-private fun SummaryCards(s: WorkSummary) {
+private fun SummaryCard(s: WorkSummary, tab: Int, totalHours: Double, count: Int) {
     Card(Modifier.fillMaxWidth().padding(12.dp)) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceAround) {
-            Cell("实发", "¥${Money.moneyText(s.net)}", Color(0xFF2E7D32))
-            Cell("工资", "¥${Money.moneyText(s.workMoney)}")
-            Cell("补贴", "¥${Money.moneyText(s.subsidy)}")
-            Cell("扣款", "¥${Money.moneyText(s.deduct)}", Color(0xFFC62828))
+        Column(Modifier.padding(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                Cell("实发", "¥${Money.moneyText(s.net)}", Color(0xFF2E7D32), 17)
+                Cell("工资", "¥${Money.moneyText(s.workMoney)}")
+                Cell("补贴", "¥${Money.moneyText(s.subsidy)}")
+                Cell("扣款", "¥${Money.moneyText(s.deduct)}", Color(0xFFC62828))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                if (tab != 2) Cell("计件合计", "${fmtNum(s.num)} 件", Color.DarkGray)
+                if (tab != 1) Cell("计时合计", "${fmtNum(totalHours)} 小时", Color.DarkGray)
+                Cell("记录条数", "$count 条", Color.DarkGray)
+            }
         }
     }
 }
 
 @Composable
-private fun Cell(label: String, value: String, color: Color = Color.Unspecified) {
+private fun Cell(label: String, value: String, color: Color = Color.Unspecified, valueSize: Int = 15) {
     Column {
         Text(label, fontSize = 11.sp, color = Color.Gray)
-        Text(value, fontSize = 15.sp, color = if (color == Color.Unspecified) Color.Unspecified else color)
+        Text(value, fontSize = valueSize.sp, color = if (color == Color.Unspecified) Color.Unspecified else color)
     }
 }

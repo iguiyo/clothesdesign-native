@@ -21,6 +21,15 @@ class ProcessRepository(private val db: AppDatabase = AppDatabase.get()) {
     /** 全部工序（含已删除），用于款式详情选择绑定 */
     suspend fun getAll(): List<Process> = processDao.getAll()
 
+    /** 按名称查找未删除的工序，没有则新建；用于报工时直接手输工序名 */
+    suspend fun findOrCreateByName(name: String, timePrice: Long = 0L): Long {
+        val n = name.trim()
+        processDao.getAll().firstOrNull { it.isDeleted == 0 && it.processName == n }?.let { return it.id }
+        return processDao.insert(
+            Process(processName = n, timePrice = timePrice, createTime = DateUtils.nowStr())
+        )
+    }
+
     suspend fun create(processName: String, timePrice: Long = 0L): Long {
         return processDao.insert(
             Process(

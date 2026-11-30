@@ -1,64 +1,42 @@
 package com.clothesdesign.app.ui.vm
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.lifecycle.viewModelScope
-import com.clothesdesign.app.data.model.BoundProcess
-import com.clothesdesign.app.data.model.Style
 import com.clothesdesign.app.data.model.WorkRecord
 import com.clothesdesign.app.di.AppContainer
 import com.clothesdesign.app.util.DateUtils
 import com.clothesdesign.app.util.Money
 import com.clothesdesign.app.util.PhotoPaths
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
+/** 计件报工：款式名、工序名、单价、件数全部手输，无需先建档案 */
 class PieceWorkViewModel : BaseViewModel() {
     private val styleRepo = AppContainer.styleRepo
+    private val processRepo = AppContainer.processRepo
     private val recordRepo = AppContainer.recordRepo
 
-    val styles: StateFlow<List<Style>> = styleRepo.observeList()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val selectedStyleId = mutableStateOf<Long?>(null)
-    val processes = mutableStateOf<List<BoundProcess>>(emptyList())
-    val selectedProcessId = mutableStateOf<Long?>(null)
-    val piecePrice = mutableStateOf(0L)     // 分/件（快照）
+    val styleName = mutableStateOf("")
+    val processName = mutableStateOf("")
+    val priceYuan = mutableStateOf("")     // 单价（元/件）
     val pieceNum = mutableStateOf("")
     val photos = mutableStateOf<List<String>>(emptyList())
     val subsidy = mutableStateOf("")
     val deduct = mutableStateOf("")
     val remark = mutableStateOf("")
 
-    fun selectStyle(id: Long?) {
-        selectedStyleId.value = id
-        selectedProcessId.value = null
-        piecePrice.value = 0L
-        processes.value = emptyList()
-        if (id == null) return
-        viewModelScope.launch {
-            processes.value = styleRepo.getBoundProcesses(id)
-        }
-    }
-
-    fun selectProcess(id: Long?) {
-        selectedProcessId.value = id
-        piecePrice.value = processes.value.firstOrNull { it.processId == id }?.piecePrice ?: 0L
-    }
-
     fun addPhoto(path: String) { photos.value = photos.value + path }
     fun removePhoto(path: String) { photos.value = photos.value - path }
 
     fun save(onDone: () -> Unit) {
-        val styleId = selectedStyleId.value
-        val pid = selectedProcessId.value
-        if (styleId == null) { uiMsg.value = "请选择款式"; return }
-        if (pid == null) { uiMsg.value = "请选择工序"; return }
+        val style = styleName.value.trim()
+        val process = processName.value.trim()
+        val price = Money.yuanToFen(priceYuan.value)
         val num = pieceNum.value.toDoubleOrNull() ?: 0.0
-        if (num <= 0) { uiMsg.value = "请输入件数"; return }
-        val total = Money.calcPieceMoney(piecePrice.value, num)
+        if (style.isEmpty()) { uiMsg.value = "请填写款式名称"; return }
+        if (price <= 0L) { uiMsg.value = "请填写单价"; return }
+        if (num <= 0.0) { uiMsg.value = "请填写件数"; return }
+        val total = Money.calcPieceMoney(price, num)
         launch {
+            val styleId = styleRepo.findOrCreateByName(style)
+            val pid = processRepo.findOrCreateByName(process.ifEmpty { "计件" })
             recordRepo.create(
                 WorkRecord(
                     recordType = 1,
@@ -66,7 +44,7 @@ class PieceWorkViewModel : BaseViewModel() {
                     processId = pid,
                     pieceNum = num,
                     workHour = 0.0,
-                    unitPrice = piecePrice.value,
+                    unitPrice = price,
                     photoPaths = PhotoPaths.serialize(photos.value),
                     totalMoney = total,
                     subsidy = Money.yuanToFen(subsidy.value),

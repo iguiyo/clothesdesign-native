@@ -21,6 +21,8 @@ class PieceWorkViewModel : BaseViewModel() {
     val subsidy = mutableStateOf("")
     val deduct = mutableStateOf("")
     val remark = mutableStateOf("")
+    // 记录日期，默认今天；可改为以前的日期补录
+    val recordDate = mutableStateOf(DateUtils.dayOf(DateUtils.nowStr()))
 
     fun addPhoto(path: String) { photos.value = photos.value + path }
     fun removePhoto(path: String) { photos.value = photos.value - path }
@@ -34,6 +36,8 @@ class PieceWorkViewModel : BaseViewModel() {
         if (price <= 0L) { uiMsg.value = "请填写单价"; return }
         if (num <= 0.0) { uiMsg.value = "请填写件数"; return }
         val total = Money.calcPieceMoney(price, num)
+        val timePart = DateUtils.nowStr().substring(11)
+        val day = recordDate.value
         launch {
             val styleId = styleRepo.findOrCreateByName(style)
             val pid = processRepo.findOrCreateByName(process.ifEmpty { "计件" })
@@ -49,7 +53,7 @@ class PieceWorkViewModel : BaseViewModel() {
                     totalMoney = total,
                     subsidy = Money.yuanToFen(subsidy.value),
                     deduct = Money.yuanToFen(deduct.value),
-                    recordTime = DateUtils.nowStr(),
+                    recordTime = "$day $timePart",
                     remark = remark.value.trim().ifEmpty { null }
                 )
             )

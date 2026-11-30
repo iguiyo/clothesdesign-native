@@ -19,6 +19,8 @@ class TimeWorkViewModel : BaseViewModel() {
     val subsidy = mutableStateOf("")
     val deduct = mutableStateOf("")
     val remark = mutableStateOf("")
+    // 记录日期，默认今天；可改为以前的日期补录
+    val recordDate = mutableStateOf(DateUtils.dayOf(DateUtils.nowStr()))
 
     fun addPhoto(path: String) { photos.value = photos.value + path }
     fun removePhoto(path: String) { photos.value = photos.value - path }
@@ -31,6 +33,8 @@ class TimeWorkViewModel : BaseViewModel() {
         if (price <= 0L) { uiMsg.value = "请填写时薪"; return }
         if (h <= 0.0) { uiMsg.value = "请填写工时"; return }
         val total = Money.calcHourMoney(price, h)
+        val timePart = DateUtils.nowStr().substring(11)
+        val day = recordDate.value
         launch {
             val pid = processRepo.findOrCreateByName(name, price)
             recordRepo.create(
@@ -45,7 +49,7 @@ class TimeWorkViewModel : BaseViewModel() {
                     totalMoney = total,
                     subsidy = Money.yuanToFen(subsidy.value),
                     deduct = Money.yuanToFen(deduct.value),
-                    recordTime = DateUtils.nowStr(),
+                    recordTime = "$day $timePart",
                     remark = remark.value.trim().ifEmpty { null }
                 )
             )

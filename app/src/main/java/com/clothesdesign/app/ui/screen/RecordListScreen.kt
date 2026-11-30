@@ -100,8 +100,8 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
                     SumCell("扣款", "¥${Money.moneyText(summary.deduct)}", Color(0xFFC62828))
                 }
             }
-            // 今天不画图，直接显示列表；本周/本月显示每日实发折线
-            if (range != DateRange.today() && grouped.size >= 2) {
+            // 今天不画图，直接显示列表；本周/本月只要有记录就显示每日实发折线
+            if (range != DateRange.today() && grouped.isNotEmpty()) {
                 val chartPoints = remember(grouped) {
                     grouped.entries.sortedBy { it.key }
                         .map { e -> e.key to WorkSummary.from(e.value.map { it.record }).net }

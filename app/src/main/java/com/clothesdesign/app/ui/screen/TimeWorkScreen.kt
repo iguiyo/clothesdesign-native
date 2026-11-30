@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.clothesdesign.app.ui.components.AppScaffold
+import com.clothesdesign.app.ui.components.DateField
 import com.clothesdesign.app.ui.components.ObserveToast
 import com.clothesdesign.app.ui.components.PhotoRow
 import com.clothesdesign.app.ui.vm.TimeWorkViewModel
@@ -94,6 +95,9 @@ fun TimeWorkScreen(nav: NavController, vm: TimeWorkViewModel = viewModel()) {
                 vm.remark.value, { vm.remark.value = it },
                 modifier = Modifier.fillMaxWidth().height(80.dp)
             )
+            Spacer(Modifier.height(12.dp))
+            Text("记录日期（补录可选，默认今天）", fontSize = 13.sp)
+            DateField(vm.recordDate.value, "日期", Modifier.fillMaxWidth()) { vm.recordDate.value = it.toString() }
             Spacer(Modifier.height(20.dp))
             Button(onClick = { vm.save { nav.popBackStack() } }, modifier = Modifier.fillMaxWidth()) {
                 Text("提交报工")

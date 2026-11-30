@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -23,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +45,7 @@ import com.clothesdesign.app.ui.components.AppScaffold
 import com.clothesdesign.app.ui.components.DateField
 import com.clothesdesign.app.ui.components.EmptyHint
 import com.clothesdesign.app.ui.components.ObserveToast
+import com.clothesdesign.app.ui.components.WageChart
 import com.clothesdesign.app.ui.components.rememberConfirm
 import com.clothesdesign.app.ui.nav.Routes
 import com.clothesdesign.app.ui.vm.RecordListViewModel
@@ -59,6 +62,7 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
 
     // 按类型分开看：0=全部 1=计件 2=计时
     var tab by remember { mutableStateOf(0) }
+    var chartDay by remember { mutableStateOf<String?>(null) }
     val tabRows = remember(rows, tab) {
         when (tab) {
             1 -> rows.filter { it.record.recordType == 1 }
@@ -85,8 +89,8 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
                 FilterChip(selected = range == DateRange.thisMonth(), onClick = { vm.setRange(DateRange.thisMonth()) }, label = { Text("本月") })
             }
             Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DateField(range.start, "起") { vm.setRange(range.copy(start = it.toString())) }
-                DateField(range.end, "止") { vm.setRange(range.copy(end = it.toString())) }
+                DateField(range.start, "起", Modifier.weight(1f)) { vm.setRange(range.copy(start = it.toString())) }
+                DateField(range.end, "止", Modifier.weight(1f)) { vm.setRange(range.copy(end = it.toString())) }
             }
             Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
@@ -95,6 +99,14 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
                     SumCell("补贴", "¥${Money.moneyText(summary.subsidy)}")
                     SumCell("扣款", "¥${Money.moneyText(summary.deduct)}", Color(0xFFC62828))
                 }
+            }
+            // 今天不画图，直接显示列表；本周/本月显示每日实发折线
+            if (range != DateRange.today() && grouped.size >= 2) {
+                val chartPoints = remember(grouped) {
+                    grouped.entries.sortedBy { it.key }
+                        .map { e -> e.key to WorkSummary.from(e.value.map { it.record }).net }
+                }
+                WageChart(points = chartPoints, onClickDay = { chartDay = it })
             }
             if (tabRows.isEmpty()) EmptyHint("区间内没有报工记录")
             else LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -108,6 +120,28 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
                 item { Spacer(Modifier.height(12.dp)) }
             }
         }
+    }
+
+    // 点击折线图上的点，弹出当天详细
+    chartDay?.let { day ->
+        val dayRows = grouped[day].orEmpty()
+        val ds = WorkSummary.from(dayRows.map { it.record })
+        AlertDialog(
+            onDismissRequest = { chartDay = null },
+            title = { Text(day) },
+            text = {
+                Column {
+                    Text("实发 ¥${Money.moneyText(ds.net)}", fontSize = 16.sp, color = Color(0xFF2E7D32))
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "工资 ¥${Money.moneyText(ds.workMoney)} · 补贴 ¥${Money.moneyText(ds.subsidy)} · 扣款 ¥${Money.moneyText(ds.deduct)}",
+                        fontSize = 12.sp
+                    )
+                    Text("计件 ${fmtNum(ds.num)} 件 · 记录 ${dayRows.size} 条", fontSize = 12.sp, color = Color.Gray)
+                }
+            },
+            confirmButton = { TextButton(onClick = { chartDay = null }) { Text("知道了") } }
+        )
     }
 }
 

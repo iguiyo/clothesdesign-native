@@ -91,8 +91,8 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
                 FilterChip(selected = range == DateRange.thisMonth(), onClick = { vm.setRange(DateRange.thisMonth()) }, label = { Text("本月") })
             }
             Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DateField(range.start, "起") { vm.setRange(range.copy(start = it.toString())) }
-                DateField(range.end, "止") { vm.setRange(range.copy(end = it.toString())) }
+                DateField(range.start, "起", Modifier.weight(1f)) { vm.setRange(range.copy(start = it.toString())) }
+                DateField(range.end, "止", Modifier.weight(1f)) { vm.setRange(range.copy(end = it.toString())) }
             }
             SummaryCard(sum, tab, totalHours, tabRows.size)
             if (tabRows.isEmpty()) EmptyHint("这段时间没有记录")

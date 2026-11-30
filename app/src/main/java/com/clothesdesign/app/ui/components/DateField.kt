@@ -17,11 +17,11 @@ import java.time.LocalDate
 
 /** 点击弹出系统日期选择器，返回 yyyy-MM-dd */
 @Composable
-fun DateField(value: String, label: String, onSelect: (LocalDate) -> Unit) {
+fun DateField(value: String, label: String, modifier: Modifier = Modifier, onSelect: (LocalDate) -> Unit) {
     val ctx = LocalContext.current
     val initial = runCatching { LocalDate.parse(value) }.getOrDefault(LocalDate.now())
     Box(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        modifier.padding(vertical = 4.dp)
             .border(1.dp, Color.LightGray, RoundedCornerShape(6.dp))
             .clickable {
                 DatePickerDialog(
@@ -30,6 +30,6 @@ fun DateField(value: String, label: String, onSelect: (LocalDate) -> Unit) {
                     initial.year, initial.monthValue - 1, initial.dayOfMonth
                 ).show()
             }
-            .padding(12.dp)
-    ) { Text("$label：$value") }
+            .padding(horizontal = 10.dp, vertical = 10.dp)
+    ) { Text("$label：$value", maxLines = 1) }
 }

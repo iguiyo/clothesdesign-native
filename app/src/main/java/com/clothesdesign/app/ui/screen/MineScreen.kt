@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Divider
@@ -34,6 +35,7 @@ fun MineScreen(nav: NavController) {
         MenuItem(Icons.Filled.List, "工序库") { nav.navigate(Routes.PROCESS_LIST) }
         MenuItem(Icons.Filled.DeleteOutline, "回收站") { nav.navigate(Routes.RECYCLE) }
         MenuItem(Icons.Filled.SwapHoriz, "备份与恢复") { nav.navigate(Routes.BACKUP) }
+        MenuItem(Icons.Filled.QrCodeScanner, "扫一扫识别统计码") { nav.navigate(Routes.SCAN) }
         MenuItem(Icons.Filled.Settings, "设置") { nav.navigate(Routes.SETTINGS) }
         MenuItem(Icons.Filled.Info, "关于") { nav.navigate(Routes.ABOUT) }
         MenuItem(Icons.AutoMirrored.Filled.Help, "使用说明") { nav.navigate(Routes.GUIDE) }

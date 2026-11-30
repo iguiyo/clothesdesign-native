@@ -19,6 +19,9 @@ object Routes {
 
     const val RECORD_DETAIL = "record_detail/{id}"
 
+    const val SCAN = "scan"                 // 扫一扫识别统计二维码
+    const val SCAN_RESULT = "scan_result"   // 扫码结果展示
+
     const val RECYCLE = "recycle"
     const val BACKUP = "backup"
     const val SETTINGS = "settings"
@@ -29,4 +32,9 @@ object Routes {
     fun styleDetail(id: Long) = "style_detail/$id"
     fun processEdit(id: Long = -1L) = "process_edit/$id"
     fun recordDetail(id: Long) = "record_detail/$id"
+}
+
+/** 扫码结果临时传递（二维码内容可能很长，不走路由参数） */
+object ScanBus {
+    @Volatile var raw: String? = null
 }

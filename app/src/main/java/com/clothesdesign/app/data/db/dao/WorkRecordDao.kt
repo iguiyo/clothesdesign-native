@@ -20,6 +20,10 @@ interface WorkRecordDao {
     @Query("SELECT * FROM work_record WHERE isDeleted = 0 AND substr(recordTime,1,10) BETWEEN :startDay AND :endDay ORDER BY recordTime DESC")
     fun observeByRange(startDay: String, endDay: String): Flow<List<WorkRecord>>
 
+    /** 区间内记录（一次性查询，用于导出统计二维码等） */
+    @Query("SELECT * FROM work_record WHERE isDeleted = 0 AND substr(recordTime,1,10) BETWEEN :startDay AND :endDay ORDER BY recordTime DESC")
+    suspend fun getByRange(startDay: String, endDay: String): List<WorkRecord>
+
     /** 区间内记录 + 款式名/工序名（LEFT JOIN，直接取名字，避免内存映射对不上） */
     @Query(
         "SELECT r.*, s.style_name AS styleName, p.process_name AS processName " +

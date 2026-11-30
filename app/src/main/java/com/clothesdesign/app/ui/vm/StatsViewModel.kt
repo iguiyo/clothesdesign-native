@@ -1,12 +1,17 @@
 package com.clothesdesign.app.ui.vm
 
 import androidx.lifecycle.viewModelScope
+import android.graphics.Bitmap
 import com.clothesdesign.app.App
 import com.clothesdesign.app.data.model.RecordRow
 import com.clothesdesign.app.data.model.WorkSummary
 import com.clothesdesign.app.di.AppContainer
 import com.clothesdesign.app.util.DateRange
 import com.clothesdesign.app.util.DateUtils
+import com.clothesdesign.app.util.QrCode
+import com.clothesdesign.app.util.QrDayStat
+import com.clothesdesign.app.util.StatsQr
+import com.clothesdesign.app.util.StatsQrPayload
 import com.clothesdesign.app.util.Xlsx
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +71,44 @@ class StatsViewModel : BaseViewModel() {
             onResult(file)
         } catch (e: Exception) {
             uiMsg.value = "导出失败：${e.message}"
+            onResult(null)
+        }
+    }
+
+    /** 生成区间统计二维码，返回 Bitmap（含汇总与每日实发） */
+    fun exportQr(range: DateRange, onResult: (Bitmap?) -> Unit) = launch {
+        try {
+            val records = recordRepo.getRange(range.start, range.end)
+            val s = WorkSummary.from(records)
+            val days = records.groupBy { DateUtils.dayOf(it.recordTime) }.toSortedMap()
+                .map { (day, list) ->
+                    val ds = WorkSummary.from(list)
+                    QrDayStat(day, ds.num, list.sumOf { it.workHour }, ds.net)
+                }
+            val label = when {
+                range == DateRange.today() -> "今日"
+                range == DateRange.yesterday() -> "昨日"
+                range == DateRange.thisWeek() -> "本周"
+                range == DateRange.thisMonth() -> "本月"
+                else -> "自定义"
+            }
+            val payload = StatsQrPayload(
+                rangeLabel = label,
+                start = range.start,
+                end = range.end,
+                genAt = DateUtils.nowStr(),
+                num = s.num,
+                hours = records.sumOf { it.workHour },
+                workMoney = s.workMoney,
+                subsidy = s.subsidy,
+                deduct = s.deduct,
+                net = s.net,
+                count = records.size,
+                days = days
+            )
+            onResult(QrCode.bitmap(StatsQr.encode(payload)))
+        } catch (e: Exception) {
+            uiMsg.value = "生成二维码失败：${e.message}"
             onResult(null)
         }
     }

@@ -13,6 +13,11 @@ data class DateRange(val start: String, val end: String) {
             return DateRange(t, t)
         }
 
+        fun yesterday(): DateRange {
+            val y = LocalDate.now().minusDays(1).format(fmt)
+            return DateRange(y, y)
+        }
+
         fun thisMonth(): DateRange {
             val now = LocalDate.now()
             return DateRange(now.withDayOfMonth(1).format(fmt), now.format(fmt))

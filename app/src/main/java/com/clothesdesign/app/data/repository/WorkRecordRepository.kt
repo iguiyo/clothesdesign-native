@@ -18,6 +18,10 @@ class WorkRecordRepository(private val db: AppDatabase = AppDatabase.get()) {
     fun observeRange(startDay: String, endDay: String): Flow<List<WorkRecord>> =
         recordDao.observeByRange(startDay, endDay)
 
+    /** 区间内记录（一次性查询，用于导出统计二维码） */
+    suspend fun getRange(startDay: String, endDay: String): List<WorkRecord> =
+        recordDao.getByRange(startDay, endDay)
+
     /** 区间内记录 + 款式名/工序名（数据库 JOIN，始终准确） */
     fun observeRowsRange(startDay: String, endDay: String): Flow<List<RecordRow>> =
         recordDao.observeRowsByRange(startDay, endDay)

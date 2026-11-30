@@ -1,5 +1,8 @@
 package com.clothesdesign.app.ui.screen
 
+import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,12 +12,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -22,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +56,7 @@ import com.clothesdesign.app.ui.vm.StatsViewModel
 import com.clothesdesign.app.util.DateRange
 import com.clothesdesign.app.util.DateUtils
 import com.clothesdesign.app.util.Money
+import com.clothesdesign.app.util.QrCode
 import com.clothesdesign.app.util.ShareUtil
 
 @Composable
@@ -55,6 +65,12 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
     val rows by vm.rows.collectAsState()
     val range by vm.range.collectAsState()
     ObserveToast(vm.uiMsg, vm::clearMsg)
+
+    // 导出统计二维码相关状态
+    var showQrPick by remember { mutableStateOf(false) }
+    var qrRange by remember { mutableStateOf(DateRange.today()) }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var qrGenerating by remember { mutableStateOf(false) }
 
     // 0=全部 1=计件 2=计时
     var tab by remember { mutableStateOf(0) }
@@ -74,6 +90,7 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
     AppScaffold(
         title = "统计",
         actions = {
+            IconButton(onClick = { showQrPick = true }) { Icon(Icons.Filled.QrCode2, "导出二维码") }
             IconButton(onClick = {
                 vm.exportExcel { f -> f?.let { ShareUtil.shareFile(ctx, it, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "导出工资明细") } }
             }) { Icon(Icons.Filled.IosShare, "导出表格") }
@@ -146,6 +163,52 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
             }
         }
     }
+
+    if (showQrPick) {
+        QrRangePickDialog(
+            qrRange = qrRange,
+            onPick = { qrRange = it },
+            onConfirm = {
+                showQrPick = false
+                qrGenerating = true
+                vm.exportQr(qrRange) { bmp ->
+                    qrGenerating = false
+                    qrBitmap = bmp
+                }
+            },
+            onDismiss = { showQrPick = false }
+        )
+    }
+    if (qrGenerating) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("生成中") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Text("正在生成统计二维码...", fontSize = 13.sp, modifier = Modifier.padding(start = 12.dp))
+                }
+            },
+            confirmButton = {},
+            dismissButton = {}
+        )
+    }
+    qrBitmap?.let { bmp ->
+        QrShowDialog(
+            bmp = bmp,
+            range = qrRange,
+            onSave = {
+                val ok = QrCode.savePng(ctx, bmp, "统计二维码_${qrRange.start}_${qrRange.end}.png")
+                Toast.makeText(ctx, if (ok != null) "已保存到相册" else "保存失败，可使用「分享」保存", Toast.LENGTH_SHORT).show()
+            },
+            onShare = {
+                QrCode.saveSharePng(ctx, bmp, "统计二维码_${qrRange.start}_${qrRange.end}.png")?.let {
+                    ShareUtil.shareFile(ctx, it, "image/png", "分享统计二维码")
+                }
+            },
+            onDismiss = { qrBitmap = null }
+        )
+    }
 }
 
 private fun fmtNum(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.2f".format(v)
@@ -182,4 +245,67 @@ private fun Cell(label: String, value: String, color: Color = Color.Unspecified,
         Text(label, fontSize = 11.sp, color = Color.Gray)
         Text(value, fontSize = valueSize.sp, color = if (color == Color.Unspecified) Color.Unspecified else color)
     }
+}
+
+/** 选择导出时间段的对话框 */
+@Composable
+private fun QrRangePickDialog(
+    qrRange: DateRange,
+    onPick: (DateRange) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("导出统计二维码") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("选择要导出的时间段，生成后可在另一台设备上扫码查看。", fontSize = 12.sp, color = Color.Gray)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(qrRange == DateRange.today(), onClick = { onPick(DateRange.today()) }, label = { Text("今日") })
+                    FilterChip(qrRange == DateRange.yesterday(), onClick = { onPick(DateRange.yesterday()) }, label = { Text("昨日") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(qrRange == DateRange.thisWeek(), onClick = { onPick(DateRange.thisWeek()) }, label = { Text("本周") })
+                    FilterChip(qrRange == DateRange.thisMonth(), onClick = { onPick(DateRange.thisMonth()) }, label = { Text("本月") })
+                }
+                Text("范围：${qrRange.start} ~ ${qrRange.end}", fontSize = 12.sp, color = Color.Gray)
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("生成二维码") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+    )
+}
+
+/** 展示生成好的二维码：可保存到相册或分享 */
+@Composable
+private fun QrShowDialog(
+    bmp: Bitmap,
+    range: DateRange,
+    onSave: () -> Unit,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("统计二维码") },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(bmp.asImageBitmap(), contentDescription = "统计二维码", Modifier.size(250.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("${range.start} ~ ${range.end}", fontSize = 13.sp)
+                Text(
+                    "另一台设备打开本软件「扫一扫」即可查看",
+                    fontSize = 11.sp, color = Color.Gray, modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onShare) { Text("分享") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onSave) { Text("保存相册") }
+                TextButton(onClick = onDismiss) { Text("完成") }
+            }
+        }
+    )
 }

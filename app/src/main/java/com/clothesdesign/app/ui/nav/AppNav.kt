@@ -33,6 +33,8 @@ import com.clothesdesign.app.ui.screen.ProcessListScreen
 import com.clothesdesign.app.ui.screen.RecycleScreen
 import com.clothesdesign.app.ui.screen.RecordDetailScreen
 import com.clothesdesign.app.ui.screen.RecordListScreen
+import com.clothesdesign.app.ui.screen.ScanResultScreen
+import com.clothesdesign.app.ui.screen.ScanScreen
 import com.clothesdesign.app.ui.screen.SettingsScreen
 import com.clothesdesign.app.ui.screen.StatsScreen
 import com.clothesdesign.app.ui.screen.StyleDetailScreen
@@ -122,6 +124,8 @@ fun AppNav() {
             }
 
             // 其它
+            composable(Routes.SCAN) { ScanScreen(navController) }
+            composable(Routes.SCAN_RESULT) { ScanResultScreen(navController) }
             composable(Routes.RECYCLE) { RecycleScreen(navController) }
             composable(Routes.BACKUP) { BackupScreen(navController) }
             composable(Routes.SETTINGS) { SettingsScreen(navController) }

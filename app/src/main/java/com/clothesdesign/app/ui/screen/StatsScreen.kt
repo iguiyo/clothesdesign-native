@@ -75,7 +75,7 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
         title = "统计",
         actions = {
             IconButton(onClick = {
-                vm.exportCsv { f -> f?.let { ShareUtil.shareFile(ctx, it, "text/csv", "导出工资明细") } }
+                vm.exportExcel { f -> f?.let { ShareUtil.shareFile(ctx, it, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "导出工资明细") } }
             }) { Icon(Icons.Filled.IosShare, "导出表格") }
         }
     ) { pad ->

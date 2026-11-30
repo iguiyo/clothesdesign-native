@@ -44,7 +44,7 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = viewModel()) {
                 Text("${"%.2f".format(sizeMb)} MB", fontSize = 14.sp)
             }
             Button(onClick = {
-                confirm("清空导出文件", "将删除已导出的 CSV 等临时文件，不影响业务数据。", {
+                confirm("清空导出文件", "将删除已导出的 Excel 等临时文件，不影响业务数据。", {
                     vm.clearExports { n -> sizeMb = vm.exportsSizeMb(); vm.uiMsg.tryEmit("已清理 $n 个文件") }
                 })
             }, modifier = Modifier.fillMaxWidth()) { Text("清空导出文件") }

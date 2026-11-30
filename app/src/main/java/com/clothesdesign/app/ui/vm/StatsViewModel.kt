@@ -7,7 +7,7 @@ import com.clothesdesign.app.data.model.WorkSummary
 import com.clothesdesign.app.di.AppContainer
 import com.clothesdesign.app.util.DateRange
 import com.clothesdesign.app.util.DateUtils
-import com.clothesdesign.app.util.Money
+import com.clothesdesign.app.util.Xlsx
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,30 +34,35 @@ class StatsViewModel : BaseViewModel() {
 
     fun setRange(r: DateRange) { range.value = r }
 
-    /** 导出当前区间明细为 CSV（含 BOM，Excel 可直接打开），返回导出文件 */
-    fun exportCsv(onResult: (File?) -> Unit) = launch {
+    /** 导出当前区间明细为 Excel（.xlsx），返回导出文件 */
+    fun exportExcel(onResult: (File?) -> Unit) = launch {
         try {
             val ctx = App.instance
             val dir = File(ctx.filesDir, "exports").apply { mkdirs() }
-            val file = File(dir, "工资明细_${range.value.start}_${range.value.end}.csv")
-            val lines = mutableListOf<String>()
-            lines.add("日期,类型,款式,工序,数量,工时,单价(元),工资(元),补贴(元),扣款(元),实发(元),备注")
-            rows.value.forEach { row ->
+            val file = File(dir, "工资明细_${range.value.start}_${range.value.end}.xlsx")
+            val header = listOf(
+                "日期", "类型", "款式", "工序", "数量", "工时",
+                "单价(元)", "工资(元)", "补贴(元)", "扣款(元)", "实发(元)", "备注"
+            )
+            val data = rows.value.map { row ->
                 val r = row.record
                 val type = when (r.recordType) { 1 -> "计件"; 2 -> "计时"; 3 -> "补贴/扣款"; else -> "其他" }
-                val unit = Money.moneyText(r.unitPrice)
-                val money = Money.moneyText(r.totalMoney)
-                val sub = Money.moneyText(r.subsidy)
-                val ded = Money.moneyText(r.deduct)
-                val net = Money.moneyText(r.totalMoney + r.subsidy - r.deduct)
-                val qty = if (r.recordType == 1) r.pieceNum.toString() else ""
-                val hr = if (r.recordType == 2) r.workHour.toString() else ""
-                lines.add(
-                    "${DateUtils.dayOf(r.recordTime)},$type,${row.styleName ?: ""},${row.processName ?: ""}," +
-                        "$qty,$hr,$unit,$money,$sub,$ded,$net,${r.remark ?: ""}"
+                listOf(
+                    DateUtils.dayOf(r.recordTime),
+                    type,
+                    row.styleName ?: "",
+                    row.processName ?: "",
+                    if (r.recordType == 1) r.pieceNum else "",
+                    if (r.recordType == 2) r.workHour else "",
+                    r.unitPrice / 100.0,
+                    r.totalMoney / 100.0,
+                    r.subsidy / 100.0,
+                    r.deduct / 100.0,
+                    (r.totalMoney + r.subsidy - r.deduct) / 100.0,
+                    r.remark ?: ""
                 )
             }
-            file.writeText("\ufeff" + lines.joinToString("\n"), Charsets.UTF_8)
+            Xlsx.write(file, "工资明细", header, data)
             onResult(file)
         } catch (e: Exception) {
             uiMsg.value = "导出失败：${e.message}"

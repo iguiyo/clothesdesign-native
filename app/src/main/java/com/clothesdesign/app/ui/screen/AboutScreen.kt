@@ -26,7 +26,7 @@ fun AboutScreen(nav: NavController) {
                     "· 计件报工：按款式 × 工序维护计件单价，录入件数自动算工资。\n" +
                     "· 计时报工：按工序维护计时单价，录入工时自动算工资。\n" +
                     "· 补贴 / 扣款：可单独录入，或在每条记录里附加。\n" +
-                    "· 数据可导出为 JSON 备份，也可导出 CSV 工资明细。\n" +
+                    "· 数据可导出为 JSON 备份，也可导出 Excel 工资明细。\n" +
                     "· 软删除机制：删除的内容进入回收站，可恢复或永久删除。",
                 fontSize = 14.sp, modifier = Modifier.padding(top = 16.dp)
             )

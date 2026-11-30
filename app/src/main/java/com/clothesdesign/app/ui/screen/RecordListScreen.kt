@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Tab
@@ -26,8 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,17 +79,17 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("计件") })
                 Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("计时") })
             }
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = range == DateRange.today(), onClick = { vm.setRange(DateRange.today()) }, label = { Text("今日") })
                 FilterChip(selected = range == DateRange.thisWeek(), onClick = { vm.setRange(DateRange.thisWeek()) }, label = { Text("本周") })
                 FilterChip(selected = range == DateRange.thisMonth(), onClick = { vm.setRange(DateRange.thisMonth()) }, label = { Text("本月") })
             }
-            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateField(range.start, "起") { vm.setRange(range.copy(start = it.toString())) }
                 DateField(range.end, "止") { vm.setRange(range.copy(end = it.toString())) }
             }
-            Card(Modifier.fillMaxWidth().padding(12.dp)) {
-                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceAround) {
+            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
                     SumCell("实发", "¥${Money.moneyText(summary.net)}", Color(0xFF2E7D32))
                     SumCell("工资", "¥${Money.moneyText(summary.workMoney)}")
                     SumCell("补贴", "¥${Money.moneyText(summary.subsidy)}")
@@ -92,15 +97,15 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
                 }
             }
             if (tabRows.isEmpty()) EmptyHint("区间内没有报工记录")
-            else LazyColumn(Modifier.padding(horizontal = 12.dp)) {
+            else LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 grouped.forEach { (day, dayRows) ->
-                    item { Text(day, fontSize = 13.sp, color = Color.Gray, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) }
+                    item { Text(day, fontSize = 12.sp, color = Color.Gray, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)) }
                     items(dayRows, key = { it.record.id }) { row ->
                         RecordItem(row, onClick = { nav.navigate(Routes.recordDetail(row.record.id)) },
                             onDelete = { confirm("删除记录", "移到回收站，可在回收站恢复。", { vm.softDelete(row.record.id) }) })
                     }
                 }
-                item { Spacer(Modifier.height(20.dp)) }
+                item { Spacer(Modifier.height(12.dp)) }
             }
         }
     }
@@ -117,20 +122,37 @@ private fun SumCell(label: String, value: String, color: Color = Color.Unspecifi
 @Composable
 private fun RecordItem(row: RecordRow, onClick: () -> Unit, onDelete: () -> Unit) {
     val r = row.record
-    val typeText = when (r.recordType) { 1 -> "计件"; 2 -> "计时"; 3 -> "补贴/扣款"; else -> "其他" }
-    val mainInfo = when (r.recordType) {
-        1 -> "${row.styleName} · ${row.processName}  ${if (r.pieceNum == r.pieceNum.toLong().toDouble()) r.pieceNum.toLong() else r.pieceNum}件"
-        2 -> "${row.processName}  ${if (r.workHour == r.workHour.toLong().toDouble()) r.workHour.toLong() else r.workHour}小时"
-        else -> row.processName
+    val type = when (r.recordType) { 1 -> "计件"; 2 -> "计时"; 3 -> "调整"; else -> "其他" }
+    val name = listOfNotNull(
+        row.styleName?.takeIf { it.isNotBlank() },
+        row.processName?.takeIf { it.isNotBlank() }
+    ).joinToString("·")
+    val qty = when (r.recordType) {
+        1 -> "${fmtNum(r.pieceNum)}件×¥${Money.moneyText(r.unitPrice)}"
+        2 -> "${fmtNum(r.workHour)}时×¥${Money.moneyText(r.unitPrice)}"
+        else -> ""
     }
-    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onClick() }) {
-        Row(Modifier.padding(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("$typeText  $mainInfo", fontSize = 14.sp)
-                Text(DateUtils.dayOf(r.recordTime) + " " + r.recordTime.substring(11).take(5), fontSize = 11.sp, color = Color.Gray)
-            }
-            Text("¥${Money.moneyText(r.totalMoney + r.subsidy - r.deduct)}", fontSize = 15.sp, color = Color(0xFF2E7D32), modifier = Modifier.padding(end = 4.dp))
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "删除") }
+    Row(
+        Modifier.fillMaxWidth().clickable { onClick() }.padding(start = 4.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(r.recordTime.substring(11).take(5), fontSize = 12.sp, color = Color.Gray, modifier = Modifier.width(42.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+            Text(
+                "$type $name".trim(),
+                fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            if (qty.isNotEmpty()) Text(qty, fontSize = 11.sp, color = Color.Gray)
+        }
+        Text(
+            "¥${Money.moneyText(r.totalMoney + r.subsidy - r.deduct)}",
+            fontSize = 14.sp, color = Color(0xFF2E7D32)
+        )
+        IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            Icon(Icons.Filled.Delete, "删除", Modifier.size(16.dp), tint = Color(0xFFB0B0B0))
         }
     }
+    HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFEEEEEE))
 }
+
+private fun fmtNum(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.2f".format(v)

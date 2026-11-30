@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Tab
@@ -26,9 +28,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -81,18 +85,18 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("计件") })
                 Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("计时") })
             }
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = range == DateRange.today(), onClick = { vm.setRange(DateRange.today()) }, label = { Text("今日") })
                 FilterChip(selected = range == DateRange.thisWeek(), onClick = { vm.setRange(DateRange.thisWeek()) }, label = { Text("本周") })
                 FilterChip(selected = range == DateRange.thisMonth(), onClick = { vm.setRange(DateRange.thisMonth()) }, label = { Text("本月") })
             }
-            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateField(range.start, "起") { vm.setRange(range.copy(start = it.toString())) }
                 DateField(range.end, "止") { vm.setRange(range.copy(end = it.toString())) }
             }
             SummaryCard(sum, tab, totalHours, tabRows.size)
             if (tabRows.isEmpty()) EmptyHint("这段时间没有记录")
-            else LazyColumn(Modifier.padding(horizontal = 12.dp)) {
+            else LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 grouped.forEach { (day, dayRows) ->
                     val daySum = WorkSummary.from(dayRows.map { it.record })
                     item {
@@ -113,20 +117,29 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
                     items(dayRows, key = { it.record.id }) { row ->
                         val r = row.record
                         val type = when (r.recordType) { 1 -> "计件"; 2 -> "计时"; 3 -> "调整"; else -> "其他" }
-                        Card(Modifier.fillMaxWidth().padding(vertical = 3.dp).clickable { nav.navigate(Routes.recordDetail(r.id)) }) {
-                            Row(Modifier.padding(10.dp)) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        listOf(type, row.styleName, row.processName)
-                                            .filter { it.isNotBlank() && it != "（无）" }
-                                            .joinToString(" "),
-                                        fontSize = 13.sp
-                                    )
-                                    Text(detailLine(r.recordType, r.pieceNum, r.workHour, r.unitPrice, r.recordTime), fontSize = 11.sp, color = Color.Gray)
-                                }
-                                Text("¥${Money.moneyText(r.totalMoney + r.subsidy - r.deduct)}", fontSize = 14.sp, color = Color(0xFF2E7D32))
+                        val name = listOfNotNull(
+                            row.styleName?.takeIf { it.isNotBlank() },
+                            row.processName?.takeIf { it.isNotBlank() }
+                        ).joinToString("·")
+                        Row(
+                            Modifier.fillMaxWidth().clickable { nav.navigate(Routes.recordDetail(r.id)) }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(r.recordTime.substring(11).take(5), fontSize = 12.sp, color = Color.Gray, modifier = Modifier.width(42.dp))
+                            Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                                Text(
+                                    "$type $name".trim(),
+                                    fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    detailLine(r.recordType, r.pieceNum, r.workHour, r.unitPrice),
+                                    fontSize = 11.sp, color = Color.Gray
+                                )
                             }
+                            Text("¥${Money.moneyText(r.totalMoney + r.subsidy - r.deduct)}", fontSize = 14.sp, color = Color(0xFF2E7D32))
                         }
+                        HorizontalDivider(thickness = 0.5.dp, color = Color(0xFFEEEEEE))
                     }
                 }
                 item { Spacer(Modifier.height(20.dp)) }
@@ -137,20 +150,16 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
 
 private fun fmtNum(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else "%.2f".format(v)
 
-private fun detailLine(type: Int, num: Double, hour: Double, unit: Long, time: String): String {
-    val hm = if (time.length >= 16) time.substring(11, 16) else ""
-    val qty = when (type) {
-        1 -> "${fmtNum(num)}件 × ¥${Money.moneyText(unit)}"
-        2 -> "${fmtNum(hour)}小时 × ¥${Money.moneyText(unit)}"
-        else -> "补贴/扣款"
-    }
-    return "$hm  $qty"
+private fun detailLine(type: Int, num: Double, hour: Double, unit: Long): String = when (type) {
+    1 -> "${fmtNum(num)}件 × ¥${Money.moneyText(unit)}"
+    2 -> "${fmtNum(hour)}小时 × ¥${Money.moneyText(unit)}"
+    else -> "补贴 / 扣款"
 }
 
 @Composable
 private fun SummaryCard(s: WorkSummary, tab: Int, totalHours: Double, count: Int) {
-    Card(Modifier.fillMaxWidth().padding(12.dp)) {
-        Column(Modifier.padding(12.dp)) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 Cell("实发", "¥${Money.moneyText(s.net)}", Color(0xFF2E7D32), 17)
                 Cell("工资", "¥${Money.moneyText(s.workMoney)}")

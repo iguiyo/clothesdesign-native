@@ -1,6 +1,7 @@
 package com.clothesdesign.app.data.repository
 
 import com.clothesdesign.app.data.db.AppDatabase
+import com.clothesdesign.app.data.model.RecordRow
 import com.clothesdesign.app.data.model.WorkRecord
 import com.clothesdesign.app.data.model.WorkSummary
 import com.clothesdesign.app.util.DateUtils
@@ -16,6 +17,10 @@ class WorkRecordRepository(private val db: AppDatabase = AppDatabase.get()) {
 
     fun observeRange(startDay: String, endDay: String): Flow<List<WorkRecord>> =
         recordDao.observeByRange(startDay, endDay)
+
+    /** 区间内记录 + 款式名/工序名（数据库 JOIN，始终准确） */
+    fun observeRowsRange(startDay: String, endDay: String): Flow<List<RecordRow>> =
+        recordDao.observeRowsByRange(startDay, endDay)
 
     fun observeDeleted(): Flow<List<WorkRecord>> = recordDao.observeDeleted()
 

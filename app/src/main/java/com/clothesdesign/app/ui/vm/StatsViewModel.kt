@@ -12,7 +12,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -21,28 +20,17 @@ import java.io.File
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel : BaseViewModel() {
     private val recordRepo = AppContainer.recordRepo
-    private val styleRepo = AppContainer.styleRepo
-    private val processRepo = AppContainer.processRepo
 
     val range = MutableStateFlow(DateRange.thisMonth())
-    private val styleNames = MutableStateFlow<Map<Long, String>>(emptyMap())
-    private val processNames = MutableStateFlow<Map<Long, String>>(emptyMap())
 
-    private val records = range.flatMapLatest { recordRepo.observeRange(it.start, it.end) }
+    // 名字由数据库 JOIN 提供，数据一变就自动刷新
+    val rows: StateFlow<List<RecordRow>> = range
+        .flatMapLatest { recordRepo.observeRowsRange(it.start, it.end) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val rows: StateFlow<List<RecordRow>> = combine(records, styleNames, processNames) { rs, sn, pn ->
-        rs.map { RecordRow(it, sn[it.styleId] ?: "（款式已删除）", pn[it.processId] ?: "（工序已删除）") }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val summary: StateFlow<WorkSummary> = records
-        .map { WorkSummary.from(it) }
+    val summary: StateFlow<WorkSummary> = rows
+        .map { list -> WorkSummary.from(list.map { it.record }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), WorkSummary())
-
-    init { loadNames() }
-    fun loadNames() = launch {
-        styleNames.value = styleRepo.nameMap()
-        processNames.value = processRepo.nameMap()
-    }
 
     fun setRange(r: DateRange) { range.value = r }
 
@@ -64,7 +52,10 @@ class StatsViewModel : BaseViewModel() {
                 val net = Money.moneyText(r.totalMoney + r.subsidy - r.deduct)
                 val qty = if (r.recordType == 1) r.pieceNum.toString() else ""
                 val hr = if (r.recordType == 2) r.workHour.toString() else ""
-                lines.add("${DateUtils.dayOf(r.recordTime)},$type,${row.styleName},${row.processName},$qty,$hr,$unit,$money,$sub,$ded,$net,${r.remark ?: ""}")
+                lines.add(
+                    "${DateUtils.dayOf(r.recordTime)},$type,${row.styleName ?: ""},${row.processName ?: ""}," +
+                        "$qty,$hr,$unit,$money,$sub,$ded,$net,${r.remark ?: ""}"
+                )
             }
             file.writeText("\ufeff" + lines.joinToString("\n"), Charsets.UTF_8)
             onResult(file)

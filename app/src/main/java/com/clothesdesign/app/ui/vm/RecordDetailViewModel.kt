@@ -39,8 +39,10 @@ class RecordDetailViewModel : ViewModel() {
             deduct.value = Money.yuanInputText(r.deduct)
             remark.value = r.remark ?: ""
             photos.value = PhotoPaths.parse(r.photoPaths)
-            styleName.value = r.styleId?.let { styleRepo.nameMap()[it] } ?: "（无）"
-            processName.value = r.processId?.let { processRepo.nameMap()[it] } ?: "（无）"
+            styleName.value = r.styleId?.let { id ->
+                styleRepo.getById(id)?.let { s -> if (s.styleNo.isNotBlank()) "${s.styleNo} ${s.styleName}" else s.styleName }
+            } ?: "（无）"
+            processName.value = r.processId?.let { id -> processRepo.getById(id)?.processName } ?: "（无）"
         }
     }
 

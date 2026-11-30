@@ -4,6 +4,9 @@
 *.ap_
 *.aab
 
+# 例外：apk/ 目录下的版本安装包允许提交
+!apk/*.apk
+
 # Files for the ART/Dalvik VM
 *.dex
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -47,8 +48,11 @@ fun RecordListScreen(nav: NavController, vm: RecordListViewModel = viewModel()) 
     val (_, confirm, _) = rememberConfirm()
     ObserveToast(vm.uiMsg, vm::clearMsg)
 
-    val summary = WorkSummary.from(rows.map { it.record })
-    val grouped = rows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
+    // 仅在数据变化时重新分组，避免每次重组都计算（低配机减少主线程开销）
+    val summary = remember(rows) { WorkSummary.from(rows.map { it.record }) }
+    val grouped = remember(rows) {
+        rows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
+    }
 
     AppScaffold(title = "报工记录") { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {

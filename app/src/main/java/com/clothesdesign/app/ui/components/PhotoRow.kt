@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.clothesdesign.app.util.ImageCapture
 
 /** 照片选择/预览行：拍照 + 相册，显示缩略图，可删除 */
@@ -90,7 +91,8 @@ fun PhotoRow(photos: List<String>, onAdd: (String) -> Unit, onRemove: (String) -
             items(photos) { path ->
                 Box {
                     AsyncImage(
-                        model = java.io.File(path),
+                        // 按显示尺寸解码，避免整张原图进内存（低配机防卡顿）
+                        model = ImageRequest.Builder(ctx).data(java.io.File(path)).size(320).crossfade(false).build(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))

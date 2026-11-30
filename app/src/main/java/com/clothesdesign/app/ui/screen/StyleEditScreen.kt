@@ -43,6 +43,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.clothesdesign.app.ui.components.AppScaffold
 import com.clothesdesign.app.ui.components.ObserveToast
 import com.clothesdesign.app.ui.vm.StyleEditViewModel
@@ -107,7 +108,12 @@ fun StyleEditScreen(nav: NavController, id: Long, vm: StyleEditViewModel = viewM
                         Text("拍照 / 相册", fontSize = 12.sp, color = Color.Gray)
                     }
                 } else {
-                    AsyncImage(java.io.File(img), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    AsyncImage(
+                        model = ImageRequest.Builder(ctx).data(java.io.File(img)).size(480).crossfade(false).build(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("拍照") }, onClick = {

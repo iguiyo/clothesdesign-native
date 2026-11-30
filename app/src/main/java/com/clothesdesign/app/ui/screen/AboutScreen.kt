@@ -18,7 +18,7 @@ fun AboutScreen(nav: NavController) {
     val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrDefault("1.0.1")
     AppScaffold(title = "关于", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().padding(20.dp)) {
-            Text("服装计件计时工资", fontSize = 22.sp)
+            Text("服装统计", fontSize = 22.sp)
             Text("v$version · Kotlin 原生版", fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             Text(
                 "专为个体裁缝、小型服装加工设计的计件 / 计时工资记账工具。\n\n" +

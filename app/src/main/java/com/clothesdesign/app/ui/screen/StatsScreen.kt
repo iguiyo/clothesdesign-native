@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -48,7 +49,9 @@ fun StatsScreen(nav: NavController, vm: StatsViewModel = viewModel()) {
     val summary by vm.summary.collectAsState()
     ObserveToast(vm.uiMsg, vm::clearMsg)
 
-    val grouped = rows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
+    val grouped = remember(rows) {
+        rows.groupBy { DateUtils.dayOf(it.record.recordTime) }.toSortedMap(compareByDescending { it })
+    }
 
     AppScaffold(
         title = "统计",

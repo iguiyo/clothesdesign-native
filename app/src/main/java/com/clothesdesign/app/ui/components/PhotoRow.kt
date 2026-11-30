@@ -1,5 +1,8 @@
 package com.clothesdesign.app.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -40,6 +43,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.clothesdesign.app.util.ImageCapture
 
@@ -56,6 +60,24 @@ fun PhotoRow(photos: List<String>, onAdd: (String) -> Unit, onRemove: (String) -
     }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { ImageCapture.copyFromUri(ctx, it)?.let { p -> onAdd(p) } }
+    }
+
+    val doCapture: () -> Unit = {
+        val (file, uri) = ImageCapture.newCaptureTarget(ctx)
+        pendingTarget = file to uri
+        takePicture.launch(uri)
+    }
+    val requestCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) doCapture()
+        else Toast.makeText(ctx, "需要相机权限才能拍照，请在系统设置中开启", Toast.LENGTH_LONG).show()
+    }
+    // 拍照前先检查相机权限，未授权则发起请求（声明了 CAMERA 权限但未授予时，直接调相机 intent 会闪退）
+    val startCamera: () -> Unit = {
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            doCapture()
+        } else {
+            requestCamera.launch(Manifest.permission.CAMERA)
+        }
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -95,9 +117,7 @@ fun PhotoRow(photos: List<String>, onAdd: (String) -> Unit, onRemove: (String) -
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("拍照") }, onClick = {
                         menu = false
-                        val (file, uri) = ImageCapture.newCaptureTarget(ctx)
-                        pendingTarget = file to uri
-                        takePicture.launch(uri)
+                        startCamera()
                     })
                     DropdownMenuItem(text = { Text("从相册选择") }, onClick = {
                         menu = false

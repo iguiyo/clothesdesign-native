@@ -76,7 +76,7 @@ fun WorkbenchScreen(nav: NavController, vm: WorkbenchViewModel = viewModel()) {
 
 @Composable
 private fun EntryCard(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(modifier.fillMaxWidth().clickable { onClick }) {
+    Card(modifier.fillMaxWidth().clickable { onClick() }) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, label, tint = color, modifier = Modifier.padding(8.dp))
             Text(label, fontSize = 16.sp)
